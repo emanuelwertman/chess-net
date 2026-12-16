@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.egg-info/
+*.pt
+models/
+runs/
+logs/
+data/*
+!data/openings_balanced.json
+tools/

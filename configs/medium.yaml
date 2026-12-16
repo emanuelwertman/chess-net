@@ -1,0 +1,36 @@
+# 10 blocks x 128 channels, 1 GPU is enough.
+run:   {name: medium, out_dir: "${SCRATCH}/chess/runs", seed: 42, tensorboard: true}
+model: {blocks: 10, channels: 128, se_ratio: 4, value_channels: 32, value_hidden: 128}
+data:
+  # Each entry is one directory of .npz shards. List dirs with e.g.:
+  #   ls -d ${SCRATCH}/chess/shards/games/*/train
+  train_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-11/train
+    - ${SCRATCH}/chess/shards/evals/train
+  val_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-11/val
+    - ${SCRATCH}/chess/shards/evals/val
+  gpu_resident: true
+  max_positions: null
+  max_val_positions: 500000
+train:
+  batch_size: 4096
+  total_steps: 100000
+  optimizer: adamw
+  lr: 1.0e-3
+  min_lr: 1.0e-5
+  warmup_steps: 2000
+  weight_decay: 1.0e-2
+  grad_clip: 1.0
+  value_weight: 1.0
+  result_weight: 0.5
+  draw_scale: 0.5
+  ema_decay: 0.999
+  amp_dtype: bf16
+  compile: true
+  compile_mode: max-autotune-no-cudagraphs   # or "default" for faster compile
+  channels_last: true
+  log_every: 100
+  val_every: 5000
+  ckpt_every_minutes: 15
+  max_hours: 47.0

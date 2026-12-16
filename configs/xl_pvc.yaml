@@ -1,0 +1,42 @@
+# 30 x 320 (~60M params) on one whole 8-card Intel PVC node, all ~724M training positions GPU-resident (~90M per card).
+# Probe 2026-12-11 (ac028, synthetic, compiled): 20x256 @ 512/card 21k pos/s (the large_pvc 8-card phase was
+# all-reduce bound: ~190 ms/step of communication), 20x256 @ 2048/card 54.6k, @ 4096/card 69.7k;
+# 30x320 @ 1024/card 15.4k, @ 2048/card 22.3k pos/s. Bigger per-card batches amortise the all-reduce.
+# Global batch 16384 (4x large_pvc) with a sqrt-scaled peak LR. Launched through slurm/node_agent.slurm.
+run:   {name: xl_pvc, out_dir: "${SCRATCH}/chess/runs", seed: 43, tensorboard: true}
+model: {blocks: 30, channels: 320, se_ratio: 4, value_channels: 32, value_hidden: 128}
+data:
+  train_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-09/train
+    - ${SCRATCH}/chess/shards/games/2026-10/train
+    - ${SCRATCH}/chess/shards/games/2026-11/train
+    - ${SCRATCH}/chess/shards/evals/train
+  val_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-11/val
+    - ${SCRATCH}/chess/shards/evals/val
+  gpu_resident: true
+  max_positions: 800000000    # global cap > dataset: use everything
+  max_val_positions: 500000
+train:
+  batch_size: 2048            # per card, 8 cards -> 16384
+  total_steps: 215000
+  optimizer: adamw
+  lr: 1.5e-3
+  min_lr: 1.0e-5
+  warmup_steps: 3000
+  weight_decay: 1.0e-2
+  grad_clip: 1.0
+  value_weight: 1.0
+  result_weight: 0.5
+  draw_scale: 0.5
+  label_smoothing: 0.0
+  ema_decay: 0.999
+  amp_dtype: bf16
+  compile: true
+  compile_mode_xpu: default
+  channels_last: true
+  ddp_bucket_mb: 128
+  log_every: 100
+  val_every: 5000
+  ckpt_every_minutes: 15
+  export_every: 10000

@@ -1,0 +1,50 @@
+# Fine-tune the 20 x 256 supervised model on a mix of self-play shards (slurm/selfplay_pvc.slurm), Lichess games and
+# the eval DB. One PVC card:
+#   sbatch --job-name=ft-selfplay --gres=gpu:pvc:1 --cpus-per-task=2 --mem=64G --time=24:00:00 \
+#          slurm/train_pvc.slurm configs/finetune_selfplay.yaml
+#   (NGPUS=1 is picked up from the allocation; override paths/steps with EXTRA_ARGS="run.name=ft2 train.total_steps=20000")
+# Starts from train.init_from (fresh optimizer + schedule; the run's own latest.pt wins once it exists, so requeues
+# resume). Edit the self-play dir to the generation you want (RUN=gen1 -> .../selfplay/gen1/train).
+# Mix (caps are global row counts, ~104 B/row): all self-play rows (uncapped) + 60M eval-DB + 60M game rows, so the
+# supervised data acts as an anchor against forgetting. Raise the self-play share by lowering the other caps.
+# Self-play rows carry policy = most-visited move, q = search root value, result = game result (-128 when the game
+# hit max_plies / was salvaged), so value targets follow train.result_weight like the other sources.
+run:   {name: finetune_selfplay, out_dir: "${SCRATCH}/chess/runs", seed: 7, tensorboard: true}
+model: {blocks: 20, channels: 256, se_ratio: 4, value_channels: 32, value_hidden: 128}
+data:
+  train_dirs:
+    - ${SCRATCH}/chess/selfplay/gen1/train
+    - {dir: "${SCRATCH}/chess/shards/evals/train", max_positions: 40000000}
+    - {dir: "${SCRATCH}/chess/shards/games/2026-11/train", max_positions: 20000000}
+    - {dir: "${SCRATCH}/chess/shards/games/2026-10/train", max_positions: 20000000}
+  val_dirs:
+    - ${SCRATCH}/chess/selfplay/gen1/val
+    - ${SCRATCH}/chess/shards/games/2026-11/val
+    - ${SCRATCH}/chess/shards/evals/val
+  gpu_resident: true
+  max_positions: null
+  max_val_positions: 500000
+train:
+  init_from: ${SCRATCH}/chess/runs/large_pvc/export.pt
+  batch_size: 4096
+  total_steps: 30000          # ~123M samples
+  optimizer: adamw
+  lr: 2.0e-4                  # peak; the supervised run ended at 1e-5
+  min_lr: 1.0e-5
+  warmup_steps: 300
+  weight_decay: 1.0e-2
+  grad_clip: 1.0
+  value_weight: 1.0
+  result_weight: 0.5
+  draw_scale: 0.5
+  label_smoothing: 0.0
+  ema_decay: 0.999
+  amp_dtype: bf16
+  compile: true
+  compile_mode_xpu: default
+  channels_last: true
+  log_every: 100
+  val_every: 2500
+  ckpt_every_minutes: 15
+  export_every: 5000
+  max_hours: 23.5

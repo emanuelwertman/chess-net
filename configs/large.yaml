@@ -1,0 +1,48 @@
+# 20 blocks x 256 channels (~25.7M params), H100(s). Launch via slurm/train.slurm.
+run:   {name: large, out_dir: "${SCRATCH}/chess/runs", seed: 42, tensorboard: true}
+model: {blocks: 20, channels: 256, se_ratio: 4, value_channels: 32, value_hidden: 128}
+data:
+  # Each entry is one directory of .npz shards (non-recursive). Generate this list with e.g.:
+  #   ls -d ${SCRATCH}/chess/shards/games/*/train
+  # Shards are assigned to DDP ranks balanced by row count; use >= NGPUS shards in total.
+  # Prep the game months with --sample-rate 0.25 (~150M positions/month at default filters).
+  # With gpu_resident, rank-local data must fit in GPU memory: 104 B/position + 8 B/position for
+  # the shuffle permutation + ~15 GB for model/activations => ~450M positions max per 80 GB GPU.
+  # max_positions is a GLOBAL cap (per rank = max_positions // NGPUS), applied as uniform random
+  # subsampling over ALL shards (every shard contributes the same fraction). 350M is safe for
+  # 1 GPU; scale it with NGPUS (e.g. 700M for 2). Set gpu_resident: false (host RAM + prefetch
+  # thread; ~104 B/pos in --mem, so raise --mem accordingly) if you want more than that.
+  train_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-09/train
+    - ${SCRATCH}/chess/shards/games/2026-10/train
+    - ${SCRATCH}/chess/shards/games/2026-11/train
+    - ${SCRATCH}/chess/shards/evals/train
+  val_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-11/val
+    - ${SCRATCH}/chess/shards/evals/val
+  gpu_resident: true
+  max_positions: 450000000    # GLOBAL cap across all GPUs (see above); null = use all shards. 450M x 104 B = 47 GB + ~12 GB training fits one 80 GB H100 (prepped data: 724M)
+  max_val_positions: 500000   # global cap, uniformly subsampled across val shards
+train:
+  batch_size: 4096            # per GPU
+  total_steps: 600000        # 600k x 4096 = 2.5B samples (~5.5 epochs of 450M); ~21 H100-hours at 32k pos/s
+  optimizer: adamw
+  lr: 1.0e-3
+  min_lr: 1.0e-5
+  warmup_steps: 2000
+  weight_decay: 1.0e-2
+  grad_clip: 1.0
+  value_weight: 1.0
+  result_weight: 0.5
+  draw_scale: 0.5
+  label_smoothing: 0.0
+  ema_decay: 0.999
+  amp_dtype: bf16
+  compile: true
+  compile_mode: max-autotune-no-cudagraphs   # "default" for faster compile / fewer surprises
+  channels_last: true
+  log_every: 100
+  val_every: 5000
+  ckpt_every_minutes: 15
+  export_every: 25000         # numbered EMA snapshots in <run_dir>/exports/step_XXXXXXX.pt (~100 MB each) for testing
+  max_hours: 1.85             # per job: graceful stop before the 2h Slurm limit in slurm/train.slurm; job then requeues

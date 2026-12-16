@@ -1,0 +1,44 @@
+# 20 x 256 (~25.7M params) on Intel PVC (Max 1100, 48 GB) cards. Launch via slurm/train_pvc.slurm.
+# Same model, optimizer and schedule as configs/large.yaml (global batch 4096, 600k steps).
+#  - 1 card : batch_size 4096, max_positions 280M (31 GB + 2.2 GB shuffle + 11.5 GB training fits 48 GB)
+#             measured 11,400 pos/s (synthetic, compiled) -> ~60 h for 600k steps
+#  - 8 cards: EXTRA_ARGS="train.batch_size=512 data.max_positions=450000000" keeps the global batch
+#             at 4096, so a run can move between 1 and 8 cards mid-way (resume starts a fresh shuffle).
+run:   {name: large_pvc, out_dir: "${SCRATCH}/chess/runs", seed: 42, tensorboard: true}
+model: {blocks: 20, channels: 256, se_ratio: 4, value_channels: 32, value_hidden: 128}
+data:
+  train_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-09/train
+    - ${SCRATCH}/chess/shards/games/2026-10/train
+    - ${SCRATCH}/chess/shards/games/2026-11/train
+    - ${SCRATCH}/chess/shards/evals/train
+  val_dirs:
+    - ${SCRATCH}/chess/shards/games/2026-11/val
+    - ${SCRATCH}/chess/shards/evals/val
+  gpu_resident: true
+  max_positions: 280000000    # GLOBAL cap; per card = cap / cards. 1 card: <= ~300M fits 48 GB
+  max_val_positions: 500000
+train:
+  batch_size: 4096            # per card (1-card phase); 512 on 8 cards
+  total_steps: 600000
+  optimizer: adamw
+  lr: 1.0e-3
+  min_lr: 1.0e-5
+  warmup_steps: 2000
+  weight_decay: 1.0e-2
+  grad_clip: 1.0
+  value_weight: 1.0
+  result_weight: 0.5
+  draw_scale: 0.5
+  label_smoothing: 0.0
+  ema_decay: 0.999
+  amp_dtype: bf16
+  compile: true
+  compile_mode_xpu: default   # never max-autotune on XPU (huge compile cache, slow)
+  channels_last: true
+  ddp_bucket_mb: 128          # whole gradient (~103 MB fp32) in one all-reduce: faster on cards without Xe Link
+  log_every: 100
+  val_every: 5000
+  ckpt_every_minutes: 15
+  export_every: 25000         # numbered EMA snapshots in <run_dir>/exports/ (~2.5 h apart on 1 card)
+  max_hours: 47.5             # graceful stop before the 48 h limit of the 1-card job

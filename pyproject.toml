@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chessnet"
+version = "0.1.0"
+description = "Supervised policy+value SE-ResNet for chess with batched PUCT search"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.3",
+    "chess>=1.10",
+    "numpy",
+    "zstandard",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+tb = ["tensorboard"]
+
+[tool.setuptools.packages.find]
+include = ["chessnet*"]
+
+[tool.setuptools.package-data]
+"chessnet.web" = ["static/**/*"]
+

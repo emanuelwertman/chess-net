@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChessNet</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <div class="boardcol">
+    <div id="evalbar" title="Eval bar: White's expected score"><div id="evalfill"></div><span id="evalnum"></span></div>
+    <div id="board" role="application" aria-label="Chess board"></div>
+  </div>
+  <div class="side">
+    <div id="status" aria-live="polite">Loading…</div>
+    <div id="eval"></div>
+    <div class="ctl">
+      New game:
+      <button id="new-w">White</button> <button id="new-b">Black</button> <button id="new-r">Random</button>
+    </div>
+    <div class="ctl">
+      <label>Model <select id="model"></select></label>
+    </div>
+    <div class="ctl">
+      <label>Strength <select id="strength"></select></label>
+    </div>
+    <div class="ctl">
+      <button id="undo">Undo</button> <button id="hint">Hint</button> <button id="resign">Resign</button>
+      <label class="chk"><input type="checkbox" id="evalbar-on"> Eval bar</label>
+    </div>
+    <div id="bot-elo" tabindex="0"></div>
+    <div id="you-elo" aria-live="polite"></div>
+    <div id="moves" aria-label="Moves"></div>
+    <div><button id="copy" class="link">Copy PGN</button> <span id="msg" aria-live="polite"></span></div>
+  </div>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

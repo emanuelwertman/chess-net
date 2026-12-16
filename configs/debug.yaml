@@ -1,0 +1,29 @@
+# CPU-friendly smoke config. Needs data/debug/{train,val} shards.
+run:   {name: debug, out_dir: runs, seed: 42, tensorboard: false}
+model: {blocks: 4, channels: 64, se_ratio: 4, value_channels: 32, value_hidden: 128}
+data:
+  train_dirs: [data/debug/train]
+  val_dirs: [data/debug/val]
+  gpu_resident: true
+  max_positions: null
+  max_val_positions: 20000
+train:
+  batch_size: 256
+  total_steps: 300
+  optimizer: adamw
+  lr: 2.0e-3
+  min_lr: 1.0e-5
+  warmup_steps: 30
+  weight_decay: 1.0e-2
+  grad_clip: 1.0
+  value_weight: 1.0
+  result_weight: 0.5
+  draw_scale: 0.5
+  ema_decay: 0.99
+  amp_dtype: bf16
+  compile: false
+  channels_last: true
+  log_every: 20
+  val_every: 100
+  ckpt_every_minutes: 15
+  max_hours: null
