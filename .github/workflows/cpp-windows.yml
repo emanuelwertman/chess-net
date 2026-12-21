@@ -1,0 +1,37 @@
+name: cpp-windows
+on:
+  workflow_dispatch:
+  push:
+    paths: ["cpp/**", ".github/workflows/cpp-windows.yml"]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download ONNX Runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-1.32.0.zip -OutFile ort.zip
+          Expand-Archive ort.zip -DestinationPath ort
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S cpp -B cpp/build -A x64 -DORT_ROOT="$PWD/ort/onnxruntime-win-x64-1.32.0"
+          cmake --build cpp/build --config Release
+      - name: Perft
+        shell: pwsh
+        run: cpp/build/Release/cn_tools.exe perft 5 rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          pip install chess
+          python cpp/tests/smoke_uci.py cpp/build/Release/chessnet.exe "$PWD/cpp/nets/ft2_int8_rr.onnx" --selfplay 4
+      - name: Package
+        shell: pwsh
+        run: |
+          mkdir dist
+          copy cpp/build/Release/chessnet.exe dist/
+          copy cpp/build/Release/onnxruntime.dll dist/
+          copy cpp/nets/ft2_int8_rr.onnx dist/chessnet.onnx
+      - uses: actions/upload-artifact@v4
+        with: { name: chessnet-windows, path: dist }
