@@ -17,7 +17,7 @@ class E:
         while True:
             l = self.p.stdout.readline()
             if not l:
-                raise SystemExit("engine died; output so far: %r" % lines[-5:])
+                raise SystemExit("engine died (exit code %r); output so far: %r" % (self.p.wait(timeout=10), lines[-5:]))
             lines.append(l.strip())
             if l.startswith(prefix):
                 return lines

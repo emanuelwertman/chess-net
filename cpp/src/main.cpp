@@ -387,7 +387,11 @@ private:
 };
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    setvbuf(stdout, nullptr, _IONBF, 0);   // MSVC: _IOLBF needs a buffer size and is full buffering anyway
+#else
     setvbuf(stdout, nullptr, _IOLBF, 0);
+#endif
     Engine e;
     e.run();
     return 0;
