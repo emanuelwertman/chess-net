@@ -11,6 +11,7 @@ find_package(Threads REQUIRED)
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")   # static CRT: no vcruntime redistributable for our exe
   add_compile_options(/O2 /EHsc /wd4244 /wd4267)
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
   set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
 endif()
